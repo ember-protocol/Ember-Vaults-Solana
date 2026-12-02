@@ -31,7 +31,7 @@ use anchor_lang::prelude::*;
 
 use instructions::*;
 
-declare_id!("A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa");
+declare_id!("9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd");
 
 // The on-chain half of `solana/SECURITY.md`: a researcher who has only a
 // program id can read this straight off the deployed binary with

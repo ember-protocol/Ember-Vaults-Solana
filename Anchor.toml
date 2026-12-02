@@ -6,16 +6,16 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+ember_vaults = "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd"
 
 [programs.localnet]
-ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+ember_vaults = "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd"
 
 [programs.mainnet]
-ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+ember_vaults = "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd"
 
 [programs.testnet]
-ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+ember_vaults = "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd"
 
 [provider]
 cluster = "localnet"
