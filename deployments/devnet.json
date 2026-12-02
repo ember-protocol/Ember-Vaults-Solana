@@ -1,0 +1,60 @@
+{
+  "cluster": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "program": {
+    "programId": "HPAxH1V1wGThVu2oovyqc6qzV8HAvpzrEZRDStCiFBY5",
+    "programDataAddress": "BdtFjNx3pCex2uxpo7htAcU7LG5bhmUzqnoXXdx82Jt",
+    "upgradeAuthority": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
+    "programSize": 958000,
+    "deployedAt": "2026-10-29T11:44:48.787Z",
+    "deploySlot": 516404070,
+    "gitCommit": "f490c577914147cd691447bdc716c0cfc67867a4"
+  },
+  "protocolConfig": {
+    "address": "CggCikQ9Mu8skgqSmpvzYJ6AQkgMZnwTwKfY4ragXBNR",
+    "admin": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
+    "guardian": null,
+    "platformFeeRecipient": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
+    "version": "6",
+    "initializedAt": "2026-10-29T11:46:18.588Z",
+    "slot": 516404525
+  },
+  "tokens": {
+    "USDC": {
+      "mint": "FK1kBphsdB1YYRabLNmcJeBKgu24aiD793vz5BSZzH9m",
+      "symbol": "USDC",
+      "name": "Test USD",
+      "decimals": 6,
+      "mintAuthority": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
+      "freezeAuthority": null,
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "createdAt": "2026-10-28T12:24:28.000Z",
+      "slot": 516053957
+    }
+  },
+  "vaults": {
+    "3kPAF5d2NGoZZNnPmcTS4v7BcHbdG6xE6NRywfpvUp7n": {
+      "name": "Ember Test Solana USDC Vault",
+      "vault": "J6Gt47GVbFetWFJqKraegBRZd7WxNxfAeQQxGB4D5oeH",
+      "collateralMint": "FK1kBphsdB1YYRabLNmcJeBKgu24aiD793vz5BSZzH9m",
+      "shareMint": "3kPAF5d2NGoZZNnPmcTS4v7BcHbdG6xE6NRywfpvUp7n",
+      "shareName": "Ember Test Solana USDC Vault",
+      "shareSymbol": "etUSDC",
+      "shareMetadata": "HjFoQBRJMPzAVFQyeC3U1Yfw34H1nA6yN4GkRP3TAbmS",
+      "admin": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
+      "operator": "8PJG67A62S1bSJXh1jmohefw6tGhWCfrKYZDQKZaCYmB",
+      "rateManager": "DxFA8KKYqMeEvXghs5rvRBbs3ETDktwSa4sBffCwXMr4",
+      "subAccounts": [],
+      "vaultCollateral": "8BB3MKnTcriicTWcLcSwfH6SYC1E7gusrnYZXWRFkkHX",
+      "vaultPendingShares": "AJYt9dzLGX1qMaR4m1WEnGmQAAezCqE7oQhutwX6jP2n",
+      "withdrawalQueue": "CQ7mwKgAiLSP1yhUtbxinD6Urn5pNHnZhuuU65uqeE2R",
+      "feePercentage": "0",
+      "maxRateChangePerUpdate": "10000000",
+      "rateUpdateInterval": "3600000",
+      "maxTvl": "1000000000000",
+      "minWithdrawalShares": "10000000",
+      "createdAt": "2026-10-29T12:03:15.018Z",
+      "slot": 516408782
+    }
+  }
+}

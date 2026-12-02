@@ -1,0 +1,27 @@
+[toolchain]
+package_manager = "yarn"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+
+[programs.localnet]
+ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+
+[programs.mainnet]
+ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+
+[programs.testnet]
+ember_vaults = "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]

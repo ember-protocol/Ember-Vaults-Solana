@@ -1,0 +1,35 @@
+{
+  "name": "@ember/vaults-solana",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tooling for the Ember Vaults Solana program",
+  "type": "module",
+  "packageManager": "yarn@4.14.1",
+  "scripts": {
+    "build": "anchor build --ignore-keys",
+    "check-upgrade": "tsx scripts/check-upgrade.ts",
+    "deploy": "tsx scripts/deploy.ts",
+    "initialize-protocol": "tsx scripts/initialize-protocol.ts",
+    "create-collateral-mint": "tsx scripts/create-collateral-mint.ts",
+    "create-vault": "tsx scripts/create-vault.ts",
+    "typecheck": "tsc --noEmit",
+    "deployment": "tsx scripts/deployment.ts",
+    "deposit": "tsx scripts/deposit.ts",
+    "withdraw": "tsx scripts/withdraw.ts",
+    "rate": "tsx scripts/rate.ts",
+    "mint": "tsx scripts/mint.ts",
+    "guardian": "tsx scripts/guardian.ts",
+    "parking-lot": "tsx scripts/parking-lot.ts",
+    "permissioned": "tsx scripts/permissioned.ts",
+    "test:localnet": "tsx tests/run.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "smol-toml": "^1.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

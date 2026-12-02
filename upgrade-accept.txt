@@ -1,0 +1,18 @@
+# Upgrade-compatibility findings that are deliberate.
+#
+# CI runs `yarn check-upgrade` against the base branch on every pull request
+# that touches the program, and fails on anything that would break existing
+# accounts, clients or indexers. See docs/upgrade-rules.md for what those are
+# and why each one matters.
+#
+# A break that is genuinely intended is acknowledged here, one id per line,
+# with a comment saying why and when it can go. Acknowledging one finding
+# never hides another, and this file is reviewed alongside the change that
+# needs it. Removing the entry is what closes it out.
+#
+# The id is the one `check-upgrade` prints beside the finding, copied whole,
+# one per line: `event VaultCreatedEvent`, `account Vault`,
+# `instruction create_vault`. A prefix covers everything under it, so
+# `account Vault` also covers `account Vault.rate` - but not `account VaultX`.
+#
+# Nothing is accepted today. Keep it that way where you can.
