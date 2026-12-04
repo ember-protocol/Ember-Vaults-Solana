@@ -48,7 +48,7 @@ import {
   type Cluster,
   EXPLORER_SUFFIX,
   type ProtocolConfig,
-  RPC_URL,
+  rpcUrlFor,
   assertProgramDeployed,
   bold,
   connect,
@@ -202,7 +202,7 @@ async function confirm(cluster: Cluster, admin: PublicKey, assumeYes: boolean): 
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
 
   loadEnvFile(opts.envFile);
 

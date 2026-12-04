@@ -48,7 +48,7 @@ import {
   type Cluster,
   WORKSPACE_DIR,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   MINT_SIZE,
   SEEDS,
   TOKEN_2022_PROGRAM_ID,
@@ -101,7 +101,7 @@ import {
   u64le,
   warn,
 } from "./common";
-import { currentSlot, nowIso, updateManifest } from "./deployments";
+import { currentSlot, matchVaults, nowIso, readManifest, updateManifest, vaultKey } from "./deployments";
 import {
   type MetadataArgs,
   MAX_NAME_LEN as MAX_METADATA_NAME_LEN,
@@ -663,6 +663,7 @@ interface Options {
   noMetadata: boolean;
   shareToken2022: boolean;
   dryRun: boolean;
+  replaceStale: boolean;
   assumeYes: boolean;
 }
 
@@ -694,6 +695,10 @@ Options
                               name and symbol in the mint itself and no other
                               extension. Default: classic SPL Token.
       --dry-run               Validate and simulate, send nothing.
+      --replace-stale         Record this vault over a manifest entry of the
+                              same name whose vault account is not on chain.
+                              Implied on localnet, where --reset makes it the
+                              normal state.
   -y, --yes                   Skip the confirmation prompt. Ignored on mainnet,
                               which always requires typed confirmation.
   -h, --help                  Show this help.
@@ -717,6 +722,7 @@ function parseArgs(argv: string[]): Options {
   let noMetadata = false;
   let shareToken2022 = false;
   let dryRun = false;
+  let replaceStale = false;
   let assumeYes = false;
 
   const next = (i: number, flag: string): string => {
@@ -738,6 +744,7 @@ function parseArgs(argv: string[]): Options {
       case "--no-metadata": noMetadata = true; break;
       case "--share-token-2022": shareToken2022 = true; break;
       case "--dry-run": dryRun = true; break;
+      case "--replace-stale": replaceStale = true; break;
       case "-y": case "--yes": assumeYes = true; break;
       case "-h": case "--help": info(USAGE); process.exit(0); break;
       default: info(USAGE); info(""); die(`unknown argument: ${arg}`);
@@ -761,13 +768,25 @@ function parseArgs(argv: string[]): Options {
     noMetadata,
     shareToken2022,
     dryRun,
+    replaceStale,
     assumeYes,
   };
 }
 
-async function confirm(cluster: Cluster, name: string, assumeYes: boolean): Promise<void> {
+async function confirm(
+  cluster: Cluster,
+  name: string,
+  replacing: string[],
+  assumeYes: boolean,
+): Promise<void> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
+    // Restated here and not only where it was decided: preflight runs some
+    // hundreds of lines earlier, and a dropped manifest record is not what
+    // anyone reads "create vault on mainnet" as agreeing to.
+    for (const stale of replacing) {
+      info(red(bold(`This also drops the manifest record "${stale}".`)));
+    }
     if (cluster === "mainnet") {
       info(red(bold(`This creates the vault "${name}" on MAINNET.`)));
       const reply = await rl.question(`Type ${bold("create vault on mainnet")} to continue: `);
@@ -787,7 +806,7 @@ async function confirm(cluster: Cluster, name: string, assumeYes: boolean): Prom
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
 
   const envFile = loadEnvFile(opts.envFile);
 
@@ -838,6 +857,74 @@ async function main(): Promise<void> {
     parsePubkey(file.collateralMint, "collateralMint"),
   );
   const params = parseVaultParams(file, decimals, wantMetadata);
+
+  // The manifest key, settled here rather than at the write: the write happens
+  // after the vault is on chain, so a clash refused there would abort with a
+  // live vault and no record of it anywhere.
+  const manifestKey = vaultKey(params.name);
+  if (manifestKey === "") {
+    die(
+      `the vault name "${params.name}" has no letters or digits, so it has no ` +
+        `manifest key.\n       Give it a name --vault can be asked for.`,
+    );
+  }
+  // A clash that is only in the file - the recorded vault is gone from chain,
+  // or belongs to another program id - is a stale record, not a conflict. That
+  // is the normal state of localnet after `--reset`, and of any cluster after
+  // a redeploy under a new id, where refusing would mean hand-editing the
+  // manifest before every run.
+  const replacing: string[] = [];
+  for (const [clashKey, clash] of matchVaults(readManifest(cluster).vaults ?? {}, params.name)) {
+    // Parsed apart from the read on purpose. An address the file cannot even
+    // parse records nothing, but an RPC that did not answer is not evidence
+    // the vault is gone, and "not live" is the whole basis for deleting this
+    // record below. A 429 from a public endpoint must not read as absence.
+    let recordedVault: PublicKey | null = null;
+    try {
+      recordedVault = new PublicKey(clash.vault);
+    } catch {
+      recordedVault = null;
+    }
+    let live = false;
+    if (recordedVault !== null) {
+      try {
+        const recorded = await connection.getAccountInfo(recordedVault);
+        live = recorded !== null && recorded.owner.equals(programId);
+      } catch (e) {
+        die(
+          `could not check whether ${clash.vault} ("${clash.name}") is still on ` +
+            `chain: ${(e as Error).message}\n` +
+            `       Refusing to call it stale on a read that did not answer. ` +
+            `Re-run when the RPC does.`,
+        );
+      }
+    }
+    if (live) {
+      die(
+        `${cluster} already records a vault named "${clash.name}" ` +
+          `(share mint ${clash.shareMint}), still live on chain.\n` +
+          `       The manifest keys on the name, so this one needs a different name.`,
+      );
+    }
+    // Nothing answers at the recorded address, so the record is stale rather
+    // than a clash: a localnet that has been --reset, or a cluster redeployed
+    // under a new program id. Replaced without asking only on localnet, where
+    // it is the normal state. Anywhere else one unlucky RPC read is the
+    // difference between a stale record and a live vault's record, so the
+    // operator says so.
+    if (cluster !== "localnet" && !opts.replaceStale) {
+      die(
+        `${cluster} records a vault named "${clash.name}" (${clashKey}) whose ` +
+          `vault account ${clash.vault}\n` +
+          `       is not on chain under ${programId.toBase58()}.\n` +
+          `       Check it is really gone, then re-run with --replace-stale to ` +
+          `record this vault over it.`,
+      );
+    }
+    replacing.push(clashKey);
+    warn(`${cluster} records a vault named "${clash.name}" that is not on chain.`);
+    warn(`Its record (${clashKey}) will be replaced.`);
+  }
 
   // Any Token-2022 share mint, whether the flag asked for one or `seizable`
   // forced one: the in-mint metadata extension has no immutable mode.
@@ -1143,7 +1230,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  await confirm(cluster, params.name, opts.assumeYes);
+  await confirm(cluster, params.name, replacing, opts.assumeYes);
 
   // --- send ---
 
@@ -1200,11 +1287,19 @@ async function main(): Promise<void> {
   }
 
   const vaultSlot = await currentSlot(connection);
+  let key = manifestKey;
   const recorded = updateManifest(cluster, (m) => {
     m.vaults ??= {};
-    // Keyed by share mint: it is unique per vault and is the vault PDA's seed,
-    // so two vaults can share a name without colliding here.
-    m.vaults[shareMint.publicKey.toBase58()] = {
+    // Preflight settled the key and refused a live clash; one here that
+    // preflight did not plan to replace means a concurrent run took the name
+    // in between. The vault is already on chain, so dying would lose it:
+    // record it under a key `--verify` flags until a human sorts the names
+    // out. `hasOwn`, because a key like `constructor` is on every object.
+    if (!replacing.includes(key) && Object.hasOwn(m.vaults, key)) {
+      key = `${manifestKey}-${shareMint.publicKey.toBase58()}`;
+    }
+    for (const stale of replacing) if (stale !== key) delete m.vaults[stale];
+    m.vaults[key] = {
       name: params.name,
       vault: addrs.vault.toBase58(),
       collateralMint: params.collateralMint.toBase58(),
@@ -1237,6 +1332,10 @@ async function main(): Promise<void> {
       slot: vaultSlot,
     };
   });
+  if (key !== manifestKey) {
+    warn(`"${params.name}" was taken while this vault was being created.`);
+    warn(`Recorded as "${key}"; yarn deployment --cluster ${cluster} --verify reports it until the names are sorted out.`);
+  }
   ok(`recorded in ${recorded.replace(`${WORKSPACE_DIR}/`, "")}`);
 
   info("");

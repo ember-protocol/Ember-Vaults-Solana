@@ -25,7 +25,7 @@ import {
   die,
   vaultPdas,
 } from "./common";
-import { readManifest } from "./deployments";
+import { type VaultRecord, matchVaults, readManifest } from "./deployments";
 
 // --- Borsh cursor ----------------------------------------------------------------
 
@@ -321,29 +321,67 @@ function bs58(bytes: Buffer): string {
 // --- picking a vault --------------------------------------------------------------
 
 /**
- * The share mint identifying the vault to act on: `--vault` when given,
- * otherwise the manifest's only vault. Ambiguity is an error rather than a
- * guess, since the wrong pick moves real funds.
+ * The share mint identifying the vault to act on. `--vault` takes whichever
+ * of a vault's three names is to hand: its share mint, its vault account (the
+ * address events call `vault_id`), or the name it was created with. The last
+ * two are resolved from the cluster's manifest, so they only work for a vault
+ * recorded there; a share mint is always accepted as given.
+ *
+ * An address is resolved BEFORE a name, so that what the manifest says can
+ * never redirect an address the operator typed. Names are matched by
+ * [`vaultSlug`], ignoring case and punctuation, so were it the other way
+ * round a record whose name happened to be some other vault's share mint
+ * would silently capture that address, on a tool that moves funds.
+ *
+ * With no flag, the manifest's only vault. Ambiguity is an error rather than
+ * a guess, since the wrong pick moves real funds.
  */
 export function resolveShareMint(cluster: Cluster, flag: string | undefined): PublicKey {
-  if (flag !== undefined) return new PublicKey(flag);
-
   const vaults = readManifest(cluster).vaults ?? {};
-  const mints = Object.keys(vaults);
-  if (mints.length === 0) {
-    die(
-      `no vault recorded for ${cluster}.\n` +
-        `       Create one with:  yarn create-vault --cluster ${cluster}\n` +
-        `       or name an existing vault's share mint with --vault <pubkey>`,
-    );
+  const entries = Object.entries(vaults);
+  const listing = () =>
+    entries.map(([k, v]) => `         ${k.padEnd(28)} ${v.name.padEnd(28)} ${v.shareMint}`).join("\n");
+
+  if (flag === undefined) {
+    if (entries.length === 0) {
+      die(
+        `no vault recorded for ${cluster}.\n` +
+          `       Create one with:  yarn create-vault --cluster ${cluster}\n` +
+          `       or name an existing vault with --vault <name|share mint>`,
+      );
+    }
+    if (entries.length > 1) {
+      die(`${cluster} has ${entries.length} vaults; name one with --vault\n` + listing());
+    }
+    return new PublicKey((entries[0] as [string, VaultRecord])[1].shareMint);
   }
-  if (mints.length > 1) {
-    die(
-      `${cluster} has ${mints.length} vaults; name one with --vault <share mint>\n` +
-        mints.map((m) => `         ${m}  ${vaults[m]?.name ?? ""}`).join("\n"),
-    );
+
+  let asKey: PublicKey | null = null;
+  try {
+    asKey = new PublicKey(flag);
+  } catch {
+    asKey = null;
   }
-  return new PublicKey(mints[0] as string);
+  if (asKey !== null) {
+    // The vault account is what the events and the explorer call the vault, so
+    // it is a likely thing to paste. Map it back here rather than deriving a
+    // PDA from it and reporting that nothing is there.
+    const record = Object.values(vaults).find((v) => v.vault === flag || v.shareMint === flag);
+    return new PublicKey(record?.shareMint ?? flag);
+  }
+
+  const matches = matchVaults(vaults, flag);
+  if (matches.length === 1) {
+    return new PublicKey((matches[0] as [string, VaultRecord])[1].shareMint);
+  }
+  if (matches.length > 1) {
+    die(`${cluster} has ${matches.length} vaults named '${flag}'; use a share mint\n` + listing());
+  }
+
+  die(
+    `no vault named '${flag}' on ${cluster}, and it is not a public key.\n` +
+      (entries.length ? `       Recorded vaults:\n` + listing() : `       No vaults are recorded.`),
+  );
 }
 
 /** The vault's PDAs plus its decoded state, or a clear failure. */

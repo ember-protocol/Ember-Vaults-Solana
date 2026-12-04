@@ -39,7 +39,7 @@ import {
   type Cluster,
   EXPLORER_SUFFIX,
   PROGRAM_NAME,
-  RPC_URL,
+  rpcUrlFor,
   WORKSPACE_DIR,
   bold,
   die,
@@ -61,6 +61,7 @@ import {
   warn,
   withKeypairFile,
 } from "./common";
+import { MIN_EXTEND_BYTES, VERIFIABLE_ARCH, VERIFIABLE_IMAGE } from "./verifiable";
 import { nowIso, readManifest, updateManifest } from "./deployments";
 import {
   compareIdls,
@@ -74,6 +75,7 @@ import {
 
 const LIB_RS = join(WORKSPACE_DIR, "programs", "ember-vaults", "src", "lib.rs");
 const SO_PATH = join(WORKSPACE_DIR, "target", "deploy", `${PROGRAM_NAME}.so`);
+
 const IDL_PATH = join(WORKSPACE_DIR, "target", "idl", `${PROGRAM_NAME}.json`);
 const DEFAULT_PROGRAM_KEYPAIR = join(
   WORKSPACE_DIR,
@@ -96,6 +98,7 @@ interface Options {
   wallet?: string;
   programKeypair?: string;
   skipBuild: boolean;
+  noVerifiable: boolean;
   noIdl: boolean;
   dryRun: boolean;
   assumeYes: boolean;
@@ -125,6 +128,10 @@ Options
                              upgrades ignore it.
                              Default: target/deploy/${PROGRAM_NAME}-keypair.json
       --skip-build           Deploy the existing .so without rebuilding.
+      --no-verifiable        Build with the local toolchain instead of the
+                             pinned container. Faster, but the result cannot
+                             be verified by anyone else. Localnet always does
+                             this.
       --no-idl               Skip publishing the IDL on-chain.
       --dry-run              Run every check and print the plan, deploy nothing.
   -y, --yes                  Skip the confirmation prompt. Ignored on mainnet,
@@ -162,6 +169,7 @@ function parseArgs(argv: string[]): Options {
   let wallet: string | undefined;
   let programKeypair: string | undefined;
   let skipBuild = false;
+  let noVerifiable = false;
   let noIdl = false;
   let dryRun = false;
   let assumeYes = false;
@@ -185,6 +193,7 @@ function parseArgs(argv: string[]): Options {
       case "-w": case "--wallet": wallet = next(i, arg); i++; break;
       case "-k": case "--program-keypair": programKeypair = next(i, arg); i++; break;
       case "--skip-build": skipBuild = true; break;
+      case "--no-verifiable": noVerifiable = true; break;
       case "--no-idl": noIdl = true; break;
       case "--dry-run": dryRun = true; break;
       case "-y": case "--yes": assumeYes = true; break;
@@ -210,6 +219,7 @@ function parseArgs(argv: string[]): Options {
     wallet,
     programKeypair,
     skipBuild,
+    noVerifiable,
     noIdl,
     dryRun,
     assumeYes,
@@ -227,6 +237,29 @@ function run(cmd: string, args: string[], cwd = WORKSPACE_DIR): void {
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit" });
   if (r.error) die(`failed to run ${cmd}: ${r.error.message}`);
   if (r.status !== 0) die(`${cmd} ${args.join(" ")} exited with code ${r.status}`);
+}
+
+/**
+ * A verifiable build is a Docker build, and Docker Desktop installs its CLI
+ * outside the default PATH on macOS, so "not found" here usually means the
+ * shell cannot see it rather than that it is missing.
+ */
+function requireDocker(): void {
+  if (capture("solana-verify", ["--version"]) === null) {
+    die(
+      "a verifiable build needs solana-verify, which is not on PATH.\n" +
+        "       Install it with:  cargo install solana-verify --locked\n" +
+        "       Or pass --no-verifiable to build locally (not reproducible).",
+    );
+  }
+  if (capture("docker", ["version", "--format", "{{.Server.Version}}"]) !== null) return;
+  die(
+    "a verifiable build needs Docker, and `docker version` did not answer.\n" +
+      "       Start Docker Desktop, or add its CLI to PATH:\n" +
+      '         export PATH="$HOME/.docker/bin:$PATH"\n' +
+      "       To build without it, pass --no-verifiable (the bytecode is then\n" +
+      "       not reproducible, so it cannot be verified).",
+  );
 }
 
 function capture(cmd: string, args: string[]): string | null {
@@ -330,7 +363,7 @@ async function confirm(cluster: Cluster, mode: string, assumeYes: boolean): Prom
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = RPC_URL[cluster];
+  const rpcUrl = rpcUrlFor(cluster);
   const isMainnet = cluster === "mainnet";
 
   loadEnvFile(opts.envFile);
@@ -503,12 +536,41 @@ async function main(): Promise<void> {
     if (!existsSync(SO_PATH)) die(`--skip-build given but ${SO_PATH} does not exist`);
     warn(`skipping build, deploying the existing ${PROGRAM_NAME}.so`);
   } else {
+    // A local build is only reproducible on the machine that ran it: the
+    // compiler version is an input to the bytecode, so anyone checking the
+    // program against its source gets a different hash and the program reads
+    // as unverified. Off localnet the deployed .so comes out of a container.
+    const verifiable = cluster !== "localnet" && !opts.noVerifiable;
+    if (!verifiable && cluster !== "localnet") {
+      warn(
+        "--no-verifiable: building with the local toolchain.\n" +
+          "         The deployed bytecode will not be reproducible, so\n" +
+          "         solana-verify cannot confirm it against the source.",
+      );
+    }
+
     step("Building");
     // --ignore-keys: anchor otherwise refuses to build unless
     // target/deploy/<name>-keypair.json matches declare_id!. That file is
     // gitignored and only the key holder has the real one, so without this a
     // fresh clone could never build. The id check that matters is done above.
     run("anchor", ["build", "--ignore-keys"]);
+
+    if (verifiable) {
+      // `anchor build --verifiable` is not the same build: it uses its own
+      // image, so its output would not match what solana-verify reproduces.
+      // The deployed artifact has to come from the tool that will later check
+      // it, so solana-verify builds the .so and overwrites anchor's. The IDL
+      // anchor just produced is kept - it is not part of the bytecode.
+      requireDocker();
+      step(`Rebuilding the binary in ${VERIFIABLE_IMAGE}`);
+      run("solana-verify", [
+        "build",
+        "--library-name", PROGRAM_NAME,
+        "--base-image", VERIFIABLE_IMAGE,
+        "--arch", VERIFIABLE_ARCH,
+      ]);
+    }
     ok("built");
   }
   if (!existsSync(SO_PATH)) die(`build produced no ${SO_PATH}`);
@@ -574,14 +636,25 @@ async function main(): Promise<void> {
   // permanent unless the binary outgrew ProgramData, which is then extended:
   // `anchor program upgrade` does not do that itself and fails with
   // "ProgramData account not large enough".
-  const rentLamports = await connection.getMinimumBalanceForRentExemption(PROGRAMDATA_HEADER + soBytes);
+  const shortBy = state.deployed ? Math.max(0, soBytes - state.capacity) : 0;
+  // The loader refuses a smaller growth than this, so an upgrade that overruns
+  // by less still extends by the minimum - and pays rent on the whole of it.
+  const extendBytes = shortBy > 0 ? Math.max(shortBy, MIN_EXTEND_BYTES) : 0;
+  const finalBytes = state.deployed ? state.capacity + extendBytes : soBytes;
+  const rentLamports = await connection.getMinimumBalanceForRentExemption(
+    PROGRAMDATA_HEADER + finalBytes,
+  );
   const balanceLamports = await connection.getBalance(wallet.publicKey);
-  const extendBytes = state.deployed ? Math.max(0, soBytes - state.capacity) : 0;
+  // The buffer holding the upload is rented at the binary's own size, and
+  // refunded when the upgrade completes.
+  const bufferLamports = await connection.getMinimumBalanceForRentExemption(
+    PROGRAMDATA_HEADER + soBytes,
+  );
   const extendLamports = extendBytes > 0 ? Math.max(0, rentLamports - state.programDataLamports) : 0;
   const feeAllowance = 0.01 * LAMPORTS_PER_SOL;
   const neededLamports = state.deployed
-    ? rentLamports + extendLamports + feeAllowance
-    : rentLamports * 2 + feeAllowance;
+    ? bufferLamports + extendLamports + feeAllowance
+    : rentLamports + bufferLamports + feeAllowance;
 
   // Anchor skips IDL publication on localnet regardless of the flag.
   const idlPlanned = !opts.noIdl && cluster !== "localnet";

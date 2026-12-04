@@ -21,7 +21,10 @@
     "guardian": "tsx scripts/guardian.ts",
     "parking-lot": "tsx scripts/parking-lot.ts",
     "permissioned": "tsx scripts/permissioned.ts",
-    "test:localnet": "tsx tests/run.ts"
+    "sub-account": "tsx scripts/sub-account.ts",
+    "test:localnet": "tsx tests/run.ts",
+    "test:manifest": "node --import tsx --test --test-reporter spec scripts/*.test.ts",
+    "verify": "tsx scripts/verify.ts"
   },
   "dependencies": {
     "@solana/web3.js": "^1.98.0",

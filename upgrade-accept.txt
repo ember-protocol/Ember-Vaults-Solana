@@ -17,13 +17,3 @@
 #
 # Keep this list empty where you can.
 
-# Deliberate, and true exactly once: mainnet is an initial deploy, so
-# declare_id! moves from the testnet program to a keypair that can claim a
-# fresh address. There is no account to break, because there is no program at
-# the new id yet.
-#
-# REMOVE IMMEDIATELY AFTER MERGE. Once main carries the new id, base and new
-# agree and this finding cannot fire for the right reason again - it would
-# only ever mask an accidental id change, which is the one thing this check
-# exists to catch.
-address

@@ -34,7 +34,7 @@ import {
 import {
   type Cluster,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   assertProgramDeployed,
   associatedTokenAddress,
   bold,
@@ -93,7 +93,8 @@ Required
 Options
   -e, --env-file <path>    Env file. Default: solana/.env if it exists.
   -w, --wallet <path>      Depositor / payer. Default: the Anchor.toml wallet.
-  -v, --vault <pubkey>     The vault's share mint. Default: the only vault in
+  -v, --vault <vault>      The vault: its name, its share mint, or its vault
+                           account. Default: the only vault in
                            deployments/<cluster>.json.
   -m, --min-shares <n>     Slippage floor, in whole share tokens.
                            Default: what the current rate quotes.
@@ -157,7 +158,7 @@ async function confirm(cluster: Cluster, what: string, assumeYes: boolean): Prom
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
   loadEnvFile(opts.envFile);
 
   step("Preflight");

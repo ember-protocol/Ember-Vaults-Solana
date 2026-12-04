@@ -38,7 +38,7 @@ import { join } from "node:path";
 
 import { Connection, PublicKey } from "@solana/web3.js";
 
-import { type Cluster, RPC_URL, WORKSPACE_DIR, die } from "./common";
+import { type Cluster, rpcUrlFor, WORKSPACE_DIR, die } from "./common";
 
 export const DEPLOYMENTS_DIR = join(WORKSPACE_DIR, "deployments");
 
@@ -143,7 +143,16 @@ export interface Manifest {
   protocolConfig?: ProtocolConfigRecord;
   /** Keyed by symbol. */
   tokens?: Record<string, TokenRecord>;
-  /** Keyed by share mint, which is unique per vault and is the vault PDA's seed. */
+  /**
+   * Keyed by [`vaultKey`] of the vault's name, as the EVM manifests key
+   * `contracts.vaults`. The name itself is in the record.
+   *
+   * Unlike a share mint the name is mutable on chain (`update_vault_name`), so
+   * this key can drift from reality. `yarn deployment --verify` checks the key,
+   * the record's `name` and the chain still agree, and every lookup by address
+   * goes through [`findVault`], which reads the record's `shareMint` rather
+   * than trusting the key.
+   */
   vaults?: Record<string, VaultRecord>;
 }
 
@@ -152,7 +161,7 @@ export interface Manifest {
 /** The manifest for `cluster`, or an empty one if nothing is recorded yet. */
 export function readManifest(cluster: Cluster): Manifest {
   const path = manifestPath(cluster);
-  if (!existsSync(path)) return { cluster, rpcUrl: RPC_URL[cluster] };
+  if (!existsSync(path)) return { cluster, rpcUrl: rpcUrlFor(cluster) };
   try {
     return JSON.parse(readFileSync(path, "utf8")) as Manifest;
   } catch (e) {
@@ -225,7 +234,7 @@ export function updateManifest(cluster: Cluster, edit: (m: Manifest) => void): s
   return withManifestLock(cluster, () => {
     const manifest = readManifest(cluster);
     manifest.cluster = cluster;
-    manifest.rpcUrl = RPC_URL[cluster];
+    manifest.rpcUrl = rpcUrlFor(cluster);
     edit(manifest);
 
     const path = manifestPath(cluster);
@@ -237,6 +246,73 @@ export function updateManifest(cluster: Cluster, edit: (m: Manifest) => void): s
 }
 
 // --- helpers -------------------------------------------------------------------
+
+/**
+ * What two vault names must differ by to be distinct: their letters and
+ * digits, in order, ignoring case.
+ *
+ * Both the manifest key and `--vault` are compared in this form, so "Ember
+ * USD", "ember-usd" and the key `emberUsd` are one vault rather than three
+ * handles that each half-resolve.
+ */
+export const vaultSlug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/**
+ * The manifest key for a vault name: lowerCamelCase, as
+ * `evm/scripts/deploy/ember-vault.ts` keys `contracts.vaults`, so "Ember USD
+ * Beta" reads as `emberUsdBeta` on both chains.
+ *
+ * Deriving the key rather than using the name verbatim is what makes the
+ * duplicate-name guards whole: two names differing only in case, padding or
+ * punctuation produce the same key, so the clash is a collision in the map
+ * rather than two entries `--vault` then cannot tell apart. It also keeps
+ * `__proto__` out of the key space, since only letters and digits survive.
+ *
+ * Empty when the name has no letters or digits at all; callers reject that.
+ */
+export const vaultKey = (name: string): string =>
+  name
+    .split(/[^a-zA-Z0-9]+/)
+    .filter((word) => word.length > 0)
+    .map((word, i) =>
+      i === 0 ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join("");
+
+/**
+ * Every record `flag` names, by the key it is filed under or by the name it
+ * records, both compared as [`vaultSlug`].
+ *
+ * Matching the record's `name` and not only the key is what keeps a manifest
+ * the current `create-vault` did not write usable: one still keyed by share
+ * mint, or one whose key was hand-edited after an on-chain rename, answers to
+ * the name it displays. More than one match is for the caller to refuse.
+ */
+export function matchVaults(
+  vaults: Record<string, VaultRecord>,
+  flag: string,
+): [string, VaultRecord][] {
+  const wanted = vaultSlug(flag);
+  if (wanted === "") return [];
+  return Object.entries(vaults).filter(
+    ([key, v]) => vaultSlug(key) === wanted || vaultSlug(v.name) === wanted,
+  );
+}
+
+/**
+ * The record for a share mint, scanning the values rather than the keys.
+ *
+ * The share mint seeds the vault PDA and so is a vault's one handle that
+ * cannot change. Code holding an address looks a vault up with this, which
+ * keeps it correct whatever the map happens to be keyed on.
+ */
+export function findVault(
+  manifest: Manifest,
+  shareMint: PublicKey | string,
+): VaultRecord | undefined {
+  const wanted = typeof shareMint === "string" ? shareMint : shareMint.toBase58();
+  return Object.values(manifest.vaults ?? {}).find((v) => v.shareMint === wanted);
+}
 
 /** The slot the cluster is currently on, for stamping a record. */
 export async function currentSlot(connection: Connection): Promise<number> {

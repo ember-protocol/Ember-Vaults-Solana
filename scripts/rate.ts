@@ -36,7 +36,7 @@ import {
 import {
   type Cluster,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   assertProgramDeployed,
   bold,
   connect,
@@ -106,7 +106,8 @@ Options
   -w, --wallet <path>         Payer. Default: the Anchor.toml wallet.
   -R, --rate-manager <path>   Rate manager keypair.
                               Default: \$EMBER_RATE_MANAGER, else the wallet.
-  -v, --vault <pubkey>        The vault's share mint. Default: the only vault
+  -v, --vault <vault>         The vault: its name, its share mint, or its
+                              vault account. Default: the only vault
                               in deployments/<cluster>.json.
   -r, --rate <percent>        New rate, as a percentage, e.g. 99 or 100.5.
   -u, --url <rpc-url>         RPC endpoint. Default: the cluster's public one.
@@ -169,7 +170,7 @@ const shareValue = (rate: bigint): string => (Number(RATE_ONE) / Number(rate)).t
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
   loadEnvFile(opts.envFile);
 
   const anchorToml = readAnchorToml();

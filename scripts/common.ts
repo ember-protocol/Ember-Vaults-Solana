@@ -39,11 +39,54 @@ export const ANCHOR_TOML = join(WORKSPACE_DIR, "Anchor.toml");
 export const CLUSTERS = ["localnet", "devnet", "testnet", "mainnet"] as const;
 export type Cluster = (typeof CLUSTERS)[number];
 
-export const RPC_URL: Record<Cluster, string> = {
+/**
+ * The endpoints anyone gets without configuring anything. They rate-limit, so
+ * real work wants a keyed one - which is what EMBER_RPC_URL_<CLUSTER> is for,
+ * read from the environment rather than written here. A key committed to this
+ * file is a key published to the public mirror.
+ */
+const PUBLIC_RPC_URL: Record<Cluster, string> = {
   localnet: "http://127.0.0.1:8899",
   devnet: "https://api.devnet.solana.com",
   testnet: "https://api.testnet.solana.com",
   mainnet: "https://api.mainnet-beta.solana.com",
+};
+
+/**
+ * The endpoint for a cluster: EMBER_RPC_URL_MAINNET and friends when set,
+ * otherwise the public one.
+ *
+ * Read on each call, not once at import: scripts call `loadEnvFile` after
+ * their imports have run, so a value from solana/.env is not in the
+ * environment yet when this module is first evaluated.
+ */
+export const rpcUrlFor = (cluster: Cluster): string =>
+  process.env[`EMBER_RPC_URL_${cluster.toUpperCase()}`] ?? PUBLIC_RPC_URL[cluster];
+
+/**
+ * An endpoint with its key masked, for anything that reaches a terminal, a
+ * log or an error message. Providers put the key in the query or in a path
+ * segment; a long segment is assumed to be one.
+ */
+export const redactUrl = (url: string): string =>
+  url
+    .replace(/([?&](?:api[-_]?key|access[-_]?token)=)[^&#]+/gi, "$1<redacted>")
+    .replace(/^(https?:\/\/[^/]+\/)(.+)$/i, (_m, head: string, rest: string) =>
+      head + rest.split("/").map((seg) => (seg.length >= 16 ? "<redacted>" : seg)).join("/"),
+    );
+
+/**
+ * What each cluster's chain actually is, read with `getGenesisHash`.
+ *
+ * `--cluster` is a label the operator types and `--url` is where the bytes
+ * go; nothing otherwise ties the two, so `--cluster devnet --url <mainnet>`
+ * signs against mainnet behind the devnet prompt. localnet is absent because
+ * a fresh validator's genesis is random.
+ */
+const GENESIS_HASH: Partial<Record<Cluster, string>> = {
+  devnet: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  testnet: "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY",
+  mainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
 };
 
 export const EXPLORER_SUFFIX: Record<Cluster, string | null> = {
@@ -395,31 +438,51 @@ export function parsePubkey(value: string, what: string): PublicKey {
 }
 
 /** Connects and checks the cluster answers, naming the validator on localnet. */
-export async function connect(cluster: Cluster, rpcUrl = RPC_URL[cluster]): Promise<Connection> {
+export async function connect(cluster: Cluster, rpcUrl?: string): Promise<Connection> {
+  const endpoint = rpcUrl ?? rpcUrlFor(cluster);
   // A paid endpoint usually carries its API key in the path or the query, and
   // web3.js sends whatever URL it is given. Over plain http that key crosses
   // the network in the clear, before anything here has even read a wallet.
   // Loopback is exempt: a local validator serves http and has no key.
-  const { protocol, hostname } = new URL(rpcUrl);
+  const { protocol, hostname } = new URL(endpoint);
   const loopback = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
   if (protocol === "http:" && !loopback) {
     die(
-      `refusing to use a plaintext RPC endpoint: ${rpcUrl}\n` +
+      `refusing to use a plaintext RPC endpoint: ${redactUrl(endpoint)}\n` +
         `       An API key in the URL would be readable by anyone on the path.\n` +
         `       Use https://, or point --url at a local validator.`,
     );
   }
-  const connection = new Connection(rpcUrl, "confirmed");
+  const connection = new Connection(endpoint, "confirmed");
   try {
     await connection.getVersion();
   } catch (e) {
     if (cluster === "localnet") {
       die(
-        `no local validator responding at ${rpcUrl}\n` +
+        `no local validator responding at ${redactUrl(endpoint)}\n` +
           `       Start one in another terminal:  solana-test-validator`,
       );
     }
-    die(`cannot reach ${cluster} at ${rpcUrl}: ${(e as Error).message}`);
+    die(`cannot reach ${cluster} at ${redactUrl(endpoint)}: ${(e as Error).message}`);
+  }
+
+  const expected = GENESIS_HASH[cluster];
+  if (expected !== undefined) {
+    let genesis: string;
+    try {
+      genesis = await connection.getGenesisHash();
+    } catch (e) {
+      return die(`could not read the genesis hash from ${redactUrl(endpoint)}: ${(e as Error).message}`);
+    }
+    if (genesis !== expected) {
+      const actual = (Object.keys(GENESIS_HASH) as Cluster[]).find((c) => GENESIS_HASH[c] === genesis);
+      die(
+        `--cluster says ${cluster}, but ${redactUrl(endpoint)} serves ` +
+          `${actual ?? `an unknown chain (genesis ${genesis})`}.\n` +
+          `       Every prompt and guard keys off --cluster, so this would sign ` +
+          `against the wrong chain.`,
+      );
+    }
   }
   return connection;
 }

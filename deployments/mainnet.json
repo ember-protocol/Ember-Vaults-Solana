@@ -1,0 +1,46 @@
+{
+  "cluster": "mainnet",
+  "rpcUrl": "https://api.mainnet-beta.solana.com",
+  "program": {
+    "programId": "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd",
+    "programDataAddress": "HZKQ2T2oBMC4guKbtn4wAH7fWsHbzwgYDFc3vQgANNAE",
+    "upgradeAuthority": "8vPbdQ2bKLvUN5XnRcGLxu5C4mnnSipBPz51ZNHisHV4",
+    "programSize": 1087672,
+    "deployedAt": "2026-12-02T11:36:21.550Z",
+    "deploySlot": 476553883,
+    "gitCommit": "5aaee07cfe487e33e3519e84482f370894bbbb17"
+  },
+  "protocolConfig": {
+    "address": "3tPNstqZBZqtVC1b8obbEUHYeVeubwu1nBZJpf2hAXZN",
+    "admin": "8vPbdQ2bKLvUN5XnRcGLxu5C4mnnSipBPz51ZNHisHV4",
+    "guardian": "9Ra5SwKFcWwqFHhogCpKfuAMb6xfknafWke4cXSyiVHf",
+    "platformFeeRecipient": "8vPbdQ2bKLvUN5XnRcGLxu5C4mnnSipBPz51ZNHisHV4",
+    "initializedAt": "2026-12-02T12:25:40.122Z",
+    "slot": 476567774
+  },
+  "vaults": {
+    "emberUsdBeta": {
+      "name": "Ember USD Beta",
+      "vault": "BgZYr5PLWER7t1kcTDJdpm8wd3ckGg3Hndi5QgUoGxy2",
+      "collateralMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "shareMint": "Ay3Buiuzzzzr3Sbm1FwTsyjaSCxRdFoyQfJaCJBmbrZ4",
+      "shareName": "Ember USD Beta",
+      "shareSymbol": "ebUSD",
+      "shareMetadata": "Ay3Buiuzzzzr3Sbm1FwTsyjaSCxRdFoyQfJaCJBmbrZ4",
+      "admin": "8vPbdQ2bKLvUN5XnRcGLxu5C4mnnSipBPz51ZNHisHV4",
+      "operator": "5cP7veNqmZnfWBM8HexC6ZiAgckWmTWtaBWyvd3wKySq",
+      "rateManager": "AaMDnvpd7LWM85VQ915qY8sR5xKdKs6uY6coRuxiRCfk",
+      "subAccounts": [],
+      "vaultCollateral": "2Dxy1jyPNbiK12WfUpYT1DsZN8HXq2Y2oGcePodepVa1",
+      "vaultPendingShares": "9BifGV7yNm85jjuDgUvtcEhvMgh1aTpCyPw8hL2kZ9oA",
+      "withdrawalQueue": "413Vamgy4fZPRq956ZpS7XUSmBYrHRFGhcUonW2ieCzw",
+      "feePercentage": "0",
+      "maxRateChangePerUpdate": "10000000",
+      "rateUpdateInterval": "3600000",
+      "maxTvl": "1000000000000",
+      "minWithdrawalShares": "10000000",
+      "createdAt": "2026-12-02T12:38:44.090Z",
+      "slot": 476571435
+    }
+  }
+}

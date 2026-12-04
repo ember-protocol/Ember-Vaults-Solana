@@ -36,7 +36,7 @@ import {
   type Cluster,
   EXPLORER_SUFFIX,
   MINT_SIZE,
-  RPC_URL,
+  rpcUrlFor,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   associatedTokenAddress,
@@ -181,7 +181,7 @@ async function main(): Promise<void> {
         "       not minted by this tooling.",
     );
   }
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
   loadEnvFile(opts.envFile);
 
   step("Preflight");

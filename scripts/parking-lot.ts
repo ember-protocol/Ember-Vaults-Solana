@@ -10,9 +10,9 @@
 /**
  * Create a vault's deposit parking lot, and bind it to the vault.
  *
- *   yarn parking-lot show   --cluster testnet --vault <share-mint>
- *   yarn parking-lot create --cluster testnet --vault <share-mint> --operator <pubkey>
- *   yarn parking-lot bind   --cluster testnet --vault <share-mint>
+ *   yarn parking-lot show   --cluster testnet --vault <vault>
+ *   yarn parking-lot create --cluster testnet --vault <vault> --operator <pubkey>
+ *   yarn parking-lot bind   --cluster testnet --vault <vault>
  *
  * WHAT A PARKING LOT IS. A queue in front of the vault. A depositor pays
  * collateral into the lot's escrow and gets a sequence number, not shares; the
@@ -65,7 +65,7 @@ import {
 import {
   type Cluster,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   accountDiscriminator,
   assertProgramDeployed,
   associatedTokenAddress,
@@ -108,8 +108,8 @@ import {
   yellow,
   MAX_DEPOSITS_PER_BATCH,
 } from "./common";
-import { decodeVault, fetchVaultAccount } from "./vault";
-import { readManifest, updateManifest } from "./deployments";
+import { decodeVault, fetchVaultAccount, resolveShareMint } from "./vault";
+import { findVault, readManifest, updateManifest } from "./deployments";
 
 const SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
 
@@ -138,14 +138,14 @@ interface Options {
 const USAGE = `Create a vault's deposit parking lot and bind it to the vault.
 
 Usage
-  yarn parking-lot show         --cluster <name> --vault <share-mint> [options]
-  yarn parking-lot create       --cluster <name> --vault <share-mint> [--operator <pubkey>] [options]
-  yarn parking-lot bind         --cluster <name> --vault <share-mint> [options]
-  yarn parking-lot set-operator --cluster <name> --vault <share-mint> --operator <pubkey> [options]
-  yarn parking-lot deposit      --cluster <name> --vault <share-mint> --amount <n> [options]
-  yarn parking-lot process      --cluster <name> --vault <share-mint> [--count <n>] [options]
-  yarn parking-lot unbind       --cluster <name> --vault <share-mint> [options]
-  yarn parking-lot close        --cluster <name> --vault <share-mint> [options]
+  yarn parking-lot show         --cluster <name> --vault <vault> [options]
+  yarn parking-lot create       --cluster <name> --vault <vault> [--operator <pubkey>] [options]
+  yarn parking-lot bind         --cluster <name> --vault <vault> [options]
+  yarn parking-lot set-operator --cluster <name> --vault <vault> --operator <pubkey> [options]
+  yarn parking-lot deposit      --cluster <name> --vault <vault> --amount <n> [options]
+  yarn parking-lot process      --cluster <name> --vault <vault> [--count <n>] [options]
+  yarn parking-lot unbind       --cluster <name> --vault <vault> [options]
+  yarn parking-lot close        --cluster <name> --vault <vault> [options]
 
 Commands
   show          Print the lot's address, whether it exists, and its state.
@@ -168,7 +168,8 @@ Commands
 
 Required
   -c, --cluster <name>     Target cluster. Never defaulted.
-  -v, --vault <share-mint> The vault's share mint, or its name in the manifest.
+  -v, --vault <vault>      The vault: its name, its share mint, or its vault
+                           account.
 
 Options
   -o, --operator <pubkey>  create / set-operator: the lot's operator. For
@@ -254,24 +255,12 @@ function parseArgs(argv: string[]): Options {
 
 const row = (k: string, v: string) => info(`  ${k.padEnd(22)}${v}`);
 
-/** Resolve `--vault` as a share mint, or as a vault name in the manifest. */
+/** Resolve `--vault` as a vault name, a share mint, or the vault account. */
 function resolveVault(cluster: Cluster, value: string): { shareMint: PublicKey; name: string } {
-  const manifest = readManifest(cluster);
-  const vaults = manifest.vaults ?? {};
-  const direct = vaults[value];
-  if (direct) return { shareMint: new PublicKey(value), name: direct.name };
-  for (const [mint, rec] of Object.entries(vaults)) {
-    if (rec.name === value) return { shareMint: new PublicKey(mint), name: rec.name };
-  }
-  const known = Object.keys(vaults);
-  try {
-    return { shareMint: parsePubkey(value, "--vault"), name: value };
-  } catch {
-    return die(
-      `no vault "${value}" in deployments/${cluster}.json, and it is not a pubkey.\n` +
-        (known.length ? `       Known: ${known.join(", ")}` : "       The manifest has no vaults."),
-    );
-  }
+  const shareMint = resolveShareMint(cluster, value);
+  // A share mint given for a vault this cluster's manifest does not record
+  // still works on chain; it just has no name to print.
+  return { shareMint, name: findVault(readManifest(cluster), shareMint)?.name ?? value };
 }
 
 /**
@@ -314,7 +303,7 @@ async function main(): Promise<void> {
   const cluster = opts.cluster;
   const anchorToml = readAnchorToml();
   const programId = resolveProgramId(undefined, anchorToml, cluster);
-  const connection = await connect(cluster, opts.url ?? RPC_URL[cluster]);
+  const connection = await connect(cluster, opts.url ?? rpcUrlFor(cluster));
   await assertProgramDeployed(connection, programId, cluster);
 
   const { shareMint, name } = resolveVault(cluster, opts.vault!);
@@ -337,8 +326,7 @@ async function main(): Promise<void> {
   const vaultInfo = await connection.getAccountInfo(vault);
   if (!vaultInfo) die(`no vault at ${vault.toBase58()} (share mint ${shareMint.toBase58()})`);
   const vaultState = decodeVault(vaultInfo.data);
-  const manifest = readManifest(cluster);
-  const record = manifest.vaults?.[shareMint.toBase58()];
+  const record = findVault(readManifest(cluster), shareMint);
 
   info("");
   info(bold(`  ${name}`));
@@ -501,7 +489,7 @@ async function main(): Promise<void> {
     // The accounts are gone; leaving them recorded makes `deployment --verify`
     // report drift forever and makes a rebuilt lot look like the old one.
     updateManifest(cluster, (m) => {
-      const r = m.vaults?.[shareMint.toBase58()];
+      const r = findVault(m, shareMint);
       if (!r) return;
       delete r.parkingLot;
       delete r.parkingLotEscrow;
@@ -546,7 +534,7 @@ async function main(): Promise<void> {
     );
     if (opts.dryRun) return;
     updateManifest(cluster, (m) => {
-      const r = m.vaults?.[shareMint.toBase58()];
+      const r = findVault(m, shareMint);
       if (r) r.parkingLotOperator = newOperator.toBase58();
     });
     ok("recorded in the deployment manifest");
@@ -910,7 +898,7 @@ async function main(): Promise<void> {
 
     // Recorded, or `deployment --verify` reports the lot as drift forever.
     updateManifest(cluster, (m) => {
-      const r = m.vaults?.[shareMint.toBase58()];
+      const r = findVault(m, shareMint);
       if (!r) return;
       r.parkingLot = parkingLot.toBase58();
       r.parkingLotEscrow = escrow.toBase58();

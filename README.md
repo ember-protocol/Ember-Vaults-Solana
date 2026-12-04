@@ -275,6 +275,7 @@ be asserted without actually sending the transaction, so those live in
 [`tests/`](tests/) and run against a real validator:
 
 ```sh
+yarn test:manifest                 # manifest keys and --vault, no validator
 yarn test:localnet                 # validator up, build, deploy, run, tear down
 yarn test:localnet --use-running   # reuse a validator already on 8899
 yarn test:localnet --keep          # leave it up afterwards to poke at
@@ -967,6 +968,22 @@ Each script merges into its own section, so creating a second vault leaves the
 program and protocol records untouched, and re-running a step is idempotent.
 The file is written atomically, so an interrupted script cannot truncate it.
 
+`vaults` is keyed by the vault's name in lowerCamelCase — `"Ember USD Beta"`
+files as `emberUsdBeta` — which is how the EVM manifests key
+`contracts.vaults`. The name itself is in the record, and `--vault` accepts
+either, matched on letters and digits alone: `emberUsdBeta`, `"Ember USD
+Beta"` and `ember-usd-beta` are one vault.
+
+Deriving the key is what makes two names that differ only in case, padding or
+punctuation collide in the map instead of becoming two records nothing can
+tell apart, and `yarn create-vault` refuses a name the cluster already
+records — unless that record's vault is gone from chain, which is a stale file
+rather than a clash and is replaced with a warning.
+
+The name is mutable on chain (`update_vault_name`) where the share mint is
+not, so code holding an address looks the record up by `shareMint`, and
+`--verify` reports a key that no longer derives from its record's name.
+
 `deployedAt` and `deploySlot` are written on the **first** deploy and never
 rewritten — an upgrade lands in `lastUpgradedAt`/`lastUpgradeSlot` instead.
 
@@ -1390,7 +1407,8 @@ Three things to know:
 
 Once a vault exists, `yarn deposit` and `yarn withdraw` exercise it. Both take
 `--cluster`, resolve the vault from `deployments/<cluster>.json` when it holds
-exactly one (`--vault <share mint>` otherwise), and simulate before sending;
+exactly one (`--vault <name|share mint|vault account>` otherwise), and
+simulate before sending;
 `--dry-run` stops after the simulation.
 
 ```sh
