@@ -11,10 +11,10 @@
  * made. That cannot be arranged afterwards, so a vault is either permissioned
  * from birth or never.
  *
- *   yarn permissioned show   --cluster localnet --vault <share mint>
- *   yarn permissioned freeze --cluster localnet --vault <m> --account <token account>
- *   yarn permissioned thaw   --cluster localnet --vault <m> --account <token account>
- *   yarn permissioned seize  --cluster localnet --vault <m> --account <a> --amount <n> [--to <token account>]
+ *   yarn permissioned show   --cluster localnet [--vault <vault>]
+ *   yarn permissioned freeze --cluster localnet [--vault <vault>] --account <token account>
+ *   yarn permissioned thaw   --cluster localnet [--vault <vault>] --account <token account>
+ *   yarn permissioned seize  --cluster localnet [--vault <vault>] --account <a> --amount <n> [--to <token account>]
  *
  * `seize` burns by default. With `--to` it transfers instead, which keeps the
  * share supply intact; a burn drops it and leaves the collateral behind as
@@ -40,7 +40,7 @@ import { createInterface } from "node:readline/promises";
 import {
   type Cluster,
   CLUSTERS,
-  RPC_URL,
+  rpcUrlFor,
   TOKEN_2022_PROGRAM_ID,
   assertProgramDeployed,
   bold,
@@ -59,6 +59,7 @@ import {
   red,
   readAnchorToml,
   resolveProgramId,
+  runMain,
   resolveWallet,
   step,
   u64le,
@@ -66,15 +67,15 @@ import {
   warn,
   yellow,
 } from "./common";
-import { decodeVault } from "./vault";
+import { decodeVault, resolveShareMint } from "./vault";
 
 const USAGE = `Freeze, thaw and seize shares on a permissioned vault.
 
 Usage
-  yarn permissioned show   --cluster <name> --vault <share mint>
-  yarn permissioned freeze --cluster <name> --vault <m> --account <token account>
-  yarn permissioned thaw   --cluster <name> --vault <m> --account <token account>
-  yarn permissioned seize  --cluster <name> --vault <m> --account <a> --amount <n> [--to <b>]
+  yarn permissioned show   --cluster <name> [--vault <vault>]
+  yarn permissioned freeze --cluster <name> [--vault <vault>] --account <token account>
+  yarn permissioned thaw   --cluster <name> [--vault <vault>] --account <token account>
+  yarn permissioned seize  --cluster <name> [--vault <vault>] --account <a> --amount <n> [--to <b>]
 
 Commands
   show     Whether the vault is permissioned, and the share mint's authorities.
@@ -84,7 +85,8 @@ Commands
 
 Options
   -c, --cluster <name>    Target cluster. Never defaulted.
-  -v, --vault <pubkey>    The vault's share mint.
+  -v, --vault <vault>     The vault: its name, its share mint, or its vault
+                          account. Optional when the cluster records one vault.
   -a, --account <pubkey>  The holder's share token account.
   -n, --amount <n>        Shares to seize, in base units. (seize)
       --to <pubkey>       Transfer the seized shares here instead of burning.
@@ -156,7 +158,6 @@ function parseArgs(argv: string[]): Options {
   }
   if (!cluster) die("--cluster is required and is never defaulted");
   if (!CLUSTERS.includes(cluster as Cluster)) die(`unknown cluster: ${cluster}`);
-  if (!o.vault) die("--vault is required (the vault's share mint)");
   o.command = command;
   o.cluster = cluster as Cluster;
   return o as Options;
@@ -170,10 +171,10 @@ async function main(): Promise<void> {
   const cluster = opts.cluster;
   const anchorToml = readAnchorToml();
   const programId = resolveProgramId(undefined, anchorToml, cluster);
-  const connection = await connect(cluster, opts.url ?? RPC_URL[cluster]);
+  const connection = await connect(cluster, opts.url ?? rpcUrlFor(cluster));
   await assertProgramDeployed(connection, programId, cluster);
 
-  const shareMint = new PublicKey(opts.vault!);
+  const shareMint = resolveShareMint(cluster, opts.vault);
   const { vault } = vaultPdas(programId, shareMint);
 
   const vaultInfo = await connection.getAccountInfo(vault);
@@ -415,6 +416,4 @@ async function runIx(
   }
 }
 
-main().catch((e) => {
-  die(e instanceof Error ? e.message : String(e));
-});
+runMain(main);

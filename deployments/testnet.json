@@ -2,22 +2,21 @@
   "cluster": "testnet",
   "rpcUrl": "https://api.testnet.solana.com",
   "program": {
-    "programId": "A3ZszASro8sNzXJEhXnff2wosV4FdhYR7ehhEBqUKMYa",
-    "programDataAddress": "935mMtxi2BcCjG51UVteK32wifFmWa3vT93anppzDuDt",
+    "programId": "9PrSpUnEBhM5XdZcSTwXNeY7BNpR4CfmrWTSW8SGg4Fd",
+    "programDataAddress": "HZKQ2T2oBMC4guKbtn4wAH7fWsHbzwgYDFc3vQgANNAE",
     "upgradeAuthority": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
     "programSize": 1087672,
-    "deployedAt": "2026-12-01T08:27:00.000Z",
-    "deploySlot": 470922585,
-    "gitCommit": "51ddec207bdf106a35fb6042171ca20ac010d135",
-    "programSha256": "7f4bd3cfa90f5638ab599678e868f2bc6f7938d35f048d65d30a13c41757dd89"
+    "deployedAt": "2026-12-02T13:18:47.070Z",
+    "deploySlot": 471403743,
+    "gitCommit": "5aaee07cfe487e33e3519e84482f370894bbbb17"
   },
   "protocolConfig": {
-    "address": "5h3v8hvUMKVN7cGiF2yLpdGqyRUF56Sw1AHQtSPtn2W1",
+    "address": "3tPNstqZBZqtVC1b8obbEUHYeVeubwu1nBZJpf2hAXZN",
     "admin": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
-    "guardian": "GDGvz1wKYevk2gXWrnvKs9wSfGt4EmBjgzm4CFxchZAM",
+    "guardian": null,
     "platformFeeRecipient": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
-    "initializedAt": "2026-12-01T08:29:20.788Z",
-    "slot": 470923004
+    "initializedAt": "2026-12-02T13:19:15.552Z",
+    "slot": 471403946
   },
   "tokens": {
     "USDC": {
@@ -44,56 +43,28 @@
     }
   },
   "vaults": {
-    "4UFJsGgbfpKwn3mtxp98i5jeY8QvWzbWAF9dNvEvgxKd": {
-      "name": "Ember Testing Solana USDC Vault",
-      "vault": "9UKKAeNHejkbS4UNayfABJWs6rr6XTRv4r8Ff11VeWP",
+    "emberSolanaUsdcTestVault": {
+      "name": "Ember Solana USDC Test Vault",
+      "vault": "FZDm7n2iVVNfZ1LsYZLb3L4iohaU2u6BZdZDioPrwn1B",
       "collateralMint": "H5WN8h96oAsheGGc7M2sFWDp1s1bKxqeDKNKoihKFpjM",
-      "shareMint": "4UFJsGgbfpKwn3mtxp98i5jeY8QvWzbWAF9dNvEvgxKd",
-      "shareName": "Ember Testing Solana USDC Vault",
-      "shareSymbol": "eUSDC",
-      "shareMetadata": "9T7xbyeQeoydXyThuoNJgZnh9UJxVrDxELYxocmkrHCn",
-      "admin": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
-      "operator": "5nERb71taTAToPbtsHCmz9aWvKvyVhT26WPWQ2w2uSAm",
-      "rateManager": "DxFA8KKYqMeEvXghs5rvRBbs3ETDktwSa4sBffCwXMr4",
-      "subAccounts": [
-        "GdpzqtYpYVCzVi7tLXjLYerFYrwpordZxH9xdT6M5MjP"
-      ],
-      "vaultCollateral": "ANKymD91xqWVoxAE1XburUjW3T6SZG4SPp8sVYARwe7V",
-      "vaultPendingShares": "6Bbq1DpXZty5VFw7CFFe947avqpM1kA2bp7q7YSWdsbv",
-      "withdrawalQueue": "6N1Psfz8P5dFqiVHDQaqjefhRRGQnzjbScfbDmSAx5wq",
-      "feePercentage": "0",
-      "maxRateChangePerUpdate": "10000000",
-      "rateUpdateInterval": "3600000",
-      "maxTvl": "1000000000000",
-      "minWithdrawalShares": "10000000",
-      "createdAt": "2026-12-01T08:30:16.163Z",
-      "slot": 470923277
-    },
-    "DjMg1jk3PCCsRb1DpQ8S9LbHn3Y1bTD61qKaGxq67asW": {
-      "name": "Ember Testing Solana Permissioned USDC Vault",
-      "vault": "FHFcxbaEDaTA2LhBAGwE5ggZsi43SFWCBt6dcdHGiKir",
-      "collateralMint": "H5WN8h96oAsheGGc7M2sFWDp1s1bKxqeDKNKoihKFpjM",
-      "shareMint": "DjMg1jk3PCCsRb1DpQ8S9LbHn3Y1bTD61qKaGxq67asW",
-      "shareName": "Ember Permissioned USDC",
-      "shareSymbol": "epUSDC",
-      "shareMetadata": "DjMg1jk3PCCsRb1DpQ8S9LbHn3Y1bTD61qKaGxq67asW",
+      "shareMint": "9sV44URE5cz7Qwg7WzPrMN34cABXi8yWE8XEewKi8Hbk",
+      "shareName": "Ember Solana USDC Test Vault",
+      "shareSymbol": "etUSDC",
+      "shareMetadata": "CNokJbJyXeSXdbqTQpXyQTRCfwtcS1pcqmsgW5BEf8tc",
       "admin": "CQed6UdBGTvMAn6UkY176n4G4LTyXk4jr5Ub6vcJuHDC",
       "operator": "5nERb71taTAToPbtsHCmz9aWvKvyVhT26WPWQ2w2uSAm",
       "rateManager": "DxFA8KKYqMeEvXghs5rvRBbs3ETDktwSa4sBffCwXMr4",
       "subAccounts": [],
-      "vaultCollateral": "DRusLbq2Gyh9mF9h6igppXyaABtKRR7r3E7D3zkdHNp7",
-      "vaultPendingShares": "BPtmW8TPVyd8Uvr3LXaLn5u45pHqdz2ob6G1y8u8XWz8",
-      "withdrawalQueue": "AN2gcDPcP2LQgUDWqV9jGKMTbrpHYcJyfy2TJ6ijUtWh",
+      "vaultCollateral": "BzeLwrwPst4L8pyVEe2fNTeJZXTsRVhqQVymE4ubg91g",
+      "vaultPendingShares": "FrjkHLC3wKV5DMSCBAbAJemY2ChsdjZ1Ze2hTM4hPyeK",
+      "withdrawalQueue": "7LkWxtfXmMG2Bdis4e8vifpGRpktHTxEnvmR7L13hBpt",
       "feePercentage": "0",
       "maxRateChangePerUpdate": "10000000",
       "rateUpdateInterval": "3600000",
       "maxTvl": "1000000000000",
       "minWithdrawalShares": "10000000",
-      "createdAt": "2026-12-01T08:48:01.022Z",
-      "slot": 470928226,
-      "parkingLot": "GGskdHCbSsgmxrfoy35542ugQKA5WuxRu7mh291tNa9u",
-      "parkingLotEscrow": "2vkg2kpQma73MsPU9wrRsYCF8qqJCTzg7yyGxZqUZsys",
-      "parkingLotOperator": "5nERb71taTAToPbtsHCmz9aWvKvyVhT26WPWQ2w2uSAm"
+      "createdAt": "2026-12-02T13:22:47.797Z",
+      "slot": 471404938
     }
   }
 }

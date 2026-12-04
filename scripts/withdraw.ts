@@ -40,7 +40,7 @@ import {
 import {
   type Cluster,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   assertProgramDeployed,
   associatedTokenAddress,
   createAssociatedTokenAccountIdempotent,
@@ -131,7 +131,8 @@ Options
   -w, --wallet <path>      Redeemer / payer. Default: the Anchor.toml wallet.
   -o, --operator <path>    Operator keypair, for the process command.
                            Default: $EMBER_OPERATOR, else the wallet.
-  -v, --vault <pubkey>     The vault's share mint. Default: the only vault in
+  -v, --vault <vault>      The vault: its name, its share mint, or its vault
+                           account. Default: the only vault in
                            deployments/<cluster>.json.
   -s, --shares <n>         Shares to redeem, in whole tokens. (redeem)
   -r, --receiver <pubkey>  Who receives the collateral. Default: the redeemer.
@@ -212,7 +213,7 @@ async function confirm(cluster: Cluster, what: string, assumeYes: boolean): Prom
 
 /** Shared setup: wallet, program, vault. */
 async function setup(opts: Options) {
-  const rpcUrl = opts.url ?? RPC_URL[opts.cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(opts.cluster);
   const anchorToml = readAnchorToml();
   const { wallet, source } = resolveWallet(opts.wallet, anchorToml);
   const programId = resolveProgramId(undefined, anchorToml, opts.cluster);

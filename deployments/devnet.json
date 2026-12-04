@@ -33,7 +33,7 @@
     }
   },
   "vaults": {
-    "3kPAF5d2NGoZZNnPmcTS4v7BcHbdG6xE6NRywfpvUp7n": {
+    "emberTestSolanaUsdcVault": {
       "name": "Ember Test Solana USDC Vault",
       "vault": "J6Gt47GVbFetWFJqKraegBRZd7WxNxfAeQQxGB4D5oeH",
       "collateralMint": "FK1kBphsdB1YYRabLNmcJeBKgu24aiD793vz5BSZzH9m",

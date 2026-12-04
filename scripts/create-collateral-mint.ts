@@ -40,7 +40,7 @@ import {
   WORKSPACE_DIR,
   EXPLORER_SUFFIX,
   MINT_SIZE,
-  RPC_URL,
+  rpcUrlFor,
   TOKEN_2022_METADATA_MINT_SIZE,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -337,7 +337,7 @@ async function confirm(cluster: Cluster, symbol: string, assumeYes: boolean): Pr
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   const { cluster } = opts;
-  const rpcUrl = opts.url ?? RPC_URL[cluster];
+  const rpcUrl = opts.url ?? rpcUrlFor(cluster);
 
   const envFile = loadEnvFile(opts.envFile);
 

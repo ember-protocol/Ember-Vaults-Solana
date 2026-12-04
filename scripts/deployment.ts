@@ -25,7 +25,7 @@ import { PublicKey } from "@solana/web3.js";
 import {
   type Cluster,
   EXPLORER_SUFFIX,
-  RPC_URL,
+  rpcUrlFor,
   WORKSPACE_DIR,
   bold,
   connect,
@@ -43,7 +43,7 @@ import {
   warn,
   yellow,
 } from "./common";
-import { type Manifest, manifestPath, orNull, readManifest } from "./deployments";
+import { type Manifest, manifestPath, orNull, readManifest, vaultKey } from "./deployments";
 import { decodeVault } from "./vault";
 
 interface Options {
@@ -180,11 +180,11 @@ async function verifyAgainstChain(manifest: Manifest, cluster: Cluster): Promise
   const connection = await connect(cluster);
   let mismatches = 0;
 
-  const bad = (what: string, expected: string, actual: string) => {
+  const bad = (what: string, expected: string, actual: string, actualLabel = "on chain") => {
     mismatches++;
     info(`  ${red("x")} ${what}`);
     info(`      manifest: ${expected}`);
-    info(`      on chain: ${actual}`);
+    info(`      ${actualLabel.padEnd(8)}: ${actual}`);
   };
 
   /**
@@ -274,7 +274,16 @@ async function verifyAgainstChain(manifest: Manifest, cluster: Cluster): Promise
     else ok(`token ${token.symbol} exists`);
   }
 
-  for (const vault of Object.values(manifest.vaults ?? {})) {
+  for (const [key, vault] of Object.entries(manifest.vaults ?? {})) {
+    // The key is derived from the record's name, so a hand edit to either -
+    // the usual follow-up to an on-chain rename - can leave them disagreeing.
+    // Harmless on its own, since `--vault` matches both, but it is how the
+    // file stops being readable as one name per vault. The `name` field is
+    // checked against the chain further down.
+    if (key !== vaultKey(vault.name)) {
+      bad(`vault "${vault.name}" manifest key`, key, vaultKey(vault.name), "from name");
+    }
+
     const address = addressOrBad(`vault "${vault.name}" address`, vault.vault);
     if (address === null) continue;
     const account = await connection.getAccountInfo(address);
@@ -339,7 +348,7 @@ async function main(): Promise<void> {
     );
   }
   info(`  ${dim(relative)}`);
-  info(`  ${dim(RPC_URL[cluster])}`);
+  info(`  ${dim(rpcUrlFor(cluster))}`);
   info("");
   show(manifest, cluster);
 
